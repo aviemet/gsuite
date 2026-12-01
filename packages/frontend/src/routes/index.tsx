@@ -10,7 +10,10 @@ import { type AuthState } from "@/frontend/hooks/useAuth"
 import { AppLayout, PublicLayout } from "@/frontend/layouts"
 import { sanitizeRedirectPath } from "@/frontend/lib/auth"
 
-import { CompanyPage } from "../pages/Company"
+import { CompanyLayout } from "../pages/Company"
+import { CompanyContactPage } from "../pages/Company/Contact"
+import { CompanyDepartmentsPage } from "../pages/Company/Departments"
+import { CompanyGeneralPage } from "../pages/Company/General"
 import { DashboardPage } from "../pages/Dashboard"
 import { DirectoryGroupsPage } from "../pages/Directory/Groups"
 import { DirectoryGroupPage } from "../pages/Directory/Groups/Edit"
@@ -107,7 +110,33 @@ const indexRoute = createRoute({
 const companyRoute = createRoute({
 	getParentRoute: () => authenticatedRoute,
 	path: "company",
-	component: CompanyPage,
+	component: CompanyLayout,
+})
+
+const companyIndexRoute = createRoute({
+	getParentRoute: () => companyRoute,
+	path: "/",
+	beforeLoad: () => {
+		throw redirect({ to: "/admin/company/general" })
+	},
+})
+
+const companyGeneralRoute = createRoute({
+	getParentRoute: () => companyRoute,
+	path: "general",
+	component: CompanyGeneralPage,
+})
+
+const companyDepartmentsRoute = createRoute({
+	getParentRoute: () => companyRoute,
+	path: "departments",
+	component: CompanyDepartmentsPage,
+})
+
+const companyContactRoute = createRoute({
+	getParentRoute: () => companyRoute,
+	path: "contact",
+	component: CompanyContactPage,
 })
 
 const settingsRoute = createRoute({
@@ -202,7 +231,12 @@ const routeTree = rootRoute.addChildren([
 	loginRoute,
 	authenticatedRoute.addChildren([
 		indexRoute,
-		companyRoute,
+		companyRoute.addChildren([
+			companyIndexRoute,
+			companyGeneralRoute,
+			companyDepartmentsRoute,
+			companyContactRoute,
+		]),
 		settingsRoute,
 		signaturesRoute,
 		signatureEditRoute,

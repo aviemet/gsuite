@@ -1,14 +1,15 @@
 import { Center, Container, Loader, Text } from "@mantine/core"
 import { notifications } from "@mantine/notifications"
+import { Outlet } from "@tanstack/react-router"
 
 import { Page } from "@/frontend/components/Page"
-import { CompanyForm } from "@/frontend/features/company/CompanyForm"
+import { CompanyEditor } from "@/frontend/features/company/CompanyEditor"
 import { useCompanyQuery, useSaveCompany } from "@/frontend/queries/company"
 import { useMembershipQuery } from "@/frontend/queries/templates"
 import { type CompanyProfile } from "@/shared/company"
 import { canManageAccess } from "@/shared/workspace"
 
-export function CompanyPage() {
+export function CompanyLayout() {
 	const company = useCompanyQuery()
 	const membership = useMembershipQuery()
 	const saveCompany = useSaveCompany()
@@ -48,13 +49,15 @@ export function CompanyPage() {
 	return (
 		<Page title="Company">
 			<Container size="md">
-				<CompanyForm
+				<CompanyEditor
 					key={ company.data.updatedAt }
 					profile={ company.data }
 					canSave={ canSave }
 					isSaving={ saveCompany.isPending }
 					onSave={ handleSave }
-				/>
+				>
+					<Outlet />
+				</CompanyEditor>
 			</Container>
 		</Page>
 	)

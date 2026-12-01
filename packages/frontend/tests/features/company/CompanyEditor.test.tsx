@@ -1,13 +1,24 @@
 import { MantineProvider } from "@mantine/core"
 import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { type ReactNode } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import "@testing-library/jest-dom/vitest"
 
-import { CompanyForm } from "@/frontend/features/company/CompanyForm"
+import { CompanyContactPanel } from "@/frontend/features/company/CompanyContactPanel"
+import { CompanyDepartmentsPanel } from "@/frontend/features/company/CompanyDepartmentsPanel"
+import { CompanyEditor } from "@/frontend/features/company/CompanyEditor"
+import { CompanyGeneralPanel } from "@/frontend/features/company/CompanyGeneralPanel"
 import { theme } from "@/frontend/lib/theme"
 import { type CompanyProfile } from "@/shared/company"
+
+vi.mock("@tanstack/react-router", () => ({
+	useNavigate: () => vi.fn(),
+	useRouterState: ({ select }: { select: (state: { location: { pathname: string } }) => string }) => (
+		select({ location: { pathname: "/admin/company/general" } })
+	),
+}))
 
 afterEach(() => {
 	cleanup()
@@ -20,31 +31,40 @@ const profile: CompanyProfile = {
 	departments: [{ id: "sales", name: "Sales" }],
 }
 
-function renderForm(
+function renderEditor(
 	props: Partial<{
 		profile: CompanyProfile
 		canSave: boolean
 		onSave: (profile: CompanyProfile) => void
+		children: ReactNode
 	}> = {},
 ) {
 	const onSave = props.onSave ?? vi.fn()
 	render(
 		<MantineProvider theme={ theme }>
-			<CompanyForm
+			<CompanyEditor
 				profile={ props.profile ?? profile }
 				canSave={ props.canSave ?? true }
 				isSaving={ false }
 				onSave={ onSave }
-			/>
+			>
+				{ props.children ?? (
+					<>
+						<CompanyGeneralPanel />
+						<CompanyDepartmentsPanel />
+						<CompanyContactPanel />
+					</>
+				) }
+			</CompanyEditor>
 		</MantineProvider>,
 	)
 	return { onSave }
 }
 
-describe("CompanyForm", () => {
+describe("CompanyEditor", () => {
 	it("saves the company name, a new department, a phone, and an address", async () => {
 		const user = userEvent.setup()
-		const { onSave } = renderForm()
+		const { onSave } = renderEditor()
 
 		expect(screen.getByRole("region", { name: "Departments" })).toBeInTheDocument()
 		expect(screen.getByRole("region", { name: "Phone numbers" })).toBeInTheDocument()
@@ -76,7 +96,7 @@ describe("CompanyForm", () => {
 	})
 
 	it("tabs through department names before the remove buttons", () => {
-		renderForm({
+		renderEditor({
 			profile: {
 				...profile,
 				departments: [
@@ -84,6 +104,7 @@ describe("CompanyForm", () => {
 					{ id: "engineering", name: "Engineering" },
 				],
 			},
+			children: <CompanyDepartmentsPanel />,
 		})
 
 		const region = screen.getByRole("region", { name: "Departments" })
@@ -102,7 +123,7 @@ describe("CompanyForm", () => {
 
 	it("shows an error and does not save duplicate departments", async () => {
 		const user = userEvent.setup()
-		const { onSave } = renderForm({
+		const { onSave } = renderEditor({
 			profile: {
 				...profile,
 				departments: [
@@ -110,6 +131,7 @@ describe("CompanyForm", () => {
 					{ id: "two", name: "sales" },
 				],
 			},
+			children: <CompanyDepartmentsPanel />,
 		})
 
 		await user.click(screen.getByRole("button", { name: "Save" }))
@@ -120,8 +142,29 @@ describe("CompanyForm", () => {
 	})
 
 	it("hides save and disables fields when the member cannot edit", () => {
-		renderForm({ canSave: false })
+		renderEditor({
+			canSave: false,
+			children: <CompanyGeneralPanel />,
+		})
 		expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument()
 		expect(screen.getByRole("textbox", { name: "Company name" })).toBeDisabled()
+	})
+
+	it("saves name edits from the general panel as a full profile", async () => {
+		const user = userEvent.setup()
+		const { onSave } = renderEditor({
+			children: <CompanyGeneralPanel />,
+		})
+
+		await user.clear(screen.getByRole("textbox", { name: "Company name" }))
+		await user.type(screen.getByRole("textbox", { name: "Company name" }), "Contoso")
+		await user.click(screen.getByRole("button", { name: "Save" }))
+
+		expect(onSave).toHaveBeenCalledWith({
+			name: "Contoso",
+			departments: [{ id: "sales", name: "Sales" }],
+			phones: [],
+			addresses: [],
+		})
 	})
 })
